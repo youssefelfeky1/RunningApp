@@ -1,4 +1,4 @@
-package com.elfeky.runningapp.db
+package com.elfeky.runningapp.data.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase

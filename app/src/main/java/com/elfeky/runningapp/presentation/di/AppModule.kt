@@ -1,8 +1,11 @@
-package com.elfeky.runningapp.di
+package com.elfeky.runningapp.presentation.di
 
 import android.content.Context
 import androidx.room.Room
-import com.elfeky.runningapp.db.RunningDatabase
+import com.elfeky.runningapp.data.db.RunDAO
+import com.elfeky.runningapp.data.db.RunningDatabase
+import com.elfeky.runningapp.data.repositories.MainRepositoryImpl
+import com.elfeky.runningapp.domain.repositories.MainRepository as MainRepositoryInterface
 import com.elfeky.runningapp.other.Constants.RUNNING_DATABASE_NAME
 import dagger.Module
 import dagger.Provides
@@ -27,4 +30,9 @@ object AppModule {
     @Provides
     @Singleton
     fun provideRunDao(db: RunningDatabase) = db.getRunDao()
+
+    @Provides
+    @Singleton
+    fun provideMainRepository(runDao: RunDAO): MainRepositoryInterface =
+        MainRepositoryImpl(runDao)
 }

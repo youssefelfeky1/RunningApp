@@ -1,4 +1,4 @@
-package com.elfeky.runningapp.db
+package com.elfeky.runningapp.data.db
 
 import androidx.room.Dao
 import androidx.room.Delete
