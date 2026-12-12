@@ -1,12 +1,15 @@
 package com.elfeky.runningapp.presentation.di
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.room.Room
 import com.elfeky.runningapp.data.db.RunDAO
 import com.elfeky.runningapp.data.db.RunningDatabase
 import com.elfeky.runningapp.data.repositories.MainRepositoryImpl
 import com.elfeky.runningapp.domain.repositories.MainRepository as MainRepositoryInterface
+
 import com.elfeky.runningapp.other.Constants.RUNNING_DATABASE_NAME
+import com.elfeky.runningapp.other.Constants.SHARED_PREFERENCES_NAME
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -33,6 +36,14 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideMainRepository(runDao: RunDAO): MainRepositoryInterface =
-        MainRepositoryImpl(runDao)
+    fun provideSharedPreferences(
+        @ApplicationContext app: Context
+    ): SharedPreferences = app.getSharedPreferences(SHARED_PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    @Provides
+    @Singleton
+    fun provideMainRepository(
+        runDao: RunDAO,
+        sharedPreferences: SharedPreferences
+    ): MainRepositoryInterface = MainRepositoryImpl(runDao, sharedPreferences)
 }

@@ -25,4 +25,12 @@ interface MainRepository {
     fun getTotalCaloriesBurned(): Flow<Int?>
 
     fun getTotalTimeInMillis(): Flow<Long?>
+
+    suspend fun saveUserData(name: String, weight: Float)
+
+    fun getUserName(): String
+
+    fun getUserWeight(): Float
+
+    fun isFirstTimeToggle(): Boolean
 }
