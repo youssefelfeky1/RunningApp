@@ -14,7 +14,7 @@ data class BottomNavItem(
 
 val bottomNavItems = listOf(
     BottomNavItem(
-        name = "Run",
+        name = "Your Runs",
         route = Screen.Run,
         icon = Icons.AutoMirrored.Filled.DirectionsRun
     ),
