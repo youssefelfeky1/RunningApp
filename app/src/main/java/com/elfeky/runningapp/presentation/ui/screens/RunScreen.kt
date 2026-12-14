@@ -2,6 +2,7 @@ package com.elfeky.runningapp.presentation.ui.screens
 
 import android.Manifest
 import android.app.Activity
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -64,7 +65,18 @@ fun RunScreen(
         }
     }
 
-    // Foreground location permissions launcher (ACCESS_FINE_LOCATION & ACCESS_COARSE_LOCATION)
+    val permissionsToRequest = remember {
+        mutableListOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.toTypedArray()
+    }
+
+    // Foreground location permissions launcher (ACCESS_FINE_LOCATION & ACCESS_COARSE_LOCATION & POST_NOTIFICATIONS)
     val foregroundPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { permissions ->
@@ -94,13 +106,8 @@ fun RunScreen(
 
     // Handles user clicking the FAB to start tracking
     fun onStartRunClicked() {
-        if (!PermissionUtils.hasForegroundLocationPermission(context)) {
-            foregroundPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                ),
-            )
+        if (!PermissionUtils.hasForegroundLocationPermission(context) || !PermissionUtils.hasNotificationPermission(context)) {
+            foregroundPermissionLauncher.launch(permissionsToRequest)
         } else if (!PermissionUtils.hasBackgroundLocationPermission(context)) {
             checkAndRequestBackgroundLocation()
         } else {
@@ -145,12 +152,7 @@ fun RunScreen(
                     TextButton(
                         onClick = {
                             showForegroundRationaleDialog = false
-                            foregroundPermissionLauncher.launch(
-                                arrayOf(
-                                    Manifest.permission.ACCESS_FINE_LOCATION,
-                                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                                ),
-                            )
+                            foregroundPermissionLauncher.launch(permissionsToRequest)
                         },
                     ) {
                         Text(text = "Grant Permission")
