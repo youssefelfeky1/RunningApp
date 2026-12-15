@@ -7,6 +7,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.NavEntry
@@ -19,6 +20,8 @@ import com.elfeky.runningapp.presentation.viewmodels.MainViewModel
 @Composable
 fun MainScreen(
     mainViewModel: MainViewModel = hiltViewModel(),
+    navigateToTracking: Boolean = false,
+    onNavigatedToTracking: () -> Unit = {}
 ) {
     val initialScreen: Screen = if (mainViewModel.isFirstTimeSetup) {
         Screen.Setup
@@ -27,6 +30,17 @@ fun MainScreen(
     }
 
     val backStack = rememberNavBackStack(initialScreen)
+
+    LaunchedEffect(navigateToTracking) {
+        if (navigateToTracking) {
+            if (backStack.lastOrNull() !is Screen.Tracking) {
+                backStack.removeAll { it is Screen.Tracking }
+                backStack.add(Screen.Tracking)
+            }
+            onNavigatedToTracking()
+        }
+    }
+
     val currentScreen = backStack.lastOrNull() ?: initialScreen
 
     val isBottomBarVisible = (currentScreen is Screen.Run) ||
