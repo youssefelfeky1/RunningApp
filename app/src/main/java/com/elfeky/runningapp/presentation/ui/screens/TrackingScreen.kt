@@ -1,6 +1,7 @@
 package com.elfeky.runningapp.presentation.ui.screens
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.location.Location
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +33,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,23 +45,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.elfeky.runningapp.other.Resource
 import com.elfeky.runningapp.presentation.viewmodels.TrackingViewModel
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap as GmsGoogleMap
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapEffect
+import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 @SuppressLint("MissingPermission")
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, MapsComposeExperimentalApi::class)
 @Composable
 fun TrackingScreen(
     onNavigateBack: () -> Unit,
@@ -69,6 +79,18 @@ fun TrackingScreen(
     val pathPoints by viewModel.pathPoints.collectAsStateWithLifecycle()
     val timeInMillis by viewModel.timeInMillis.collectAsStateWithLifecycle()
     val currentLocation by viewModel.currentLocation.collectAsStateWithLifecycle()
+    val saveRunState by viewModel.saveRunState.collectAsStateWithLifecycle()
+
+    var googleMapRef by remember { mutableStateOf<GmsGoogleMap?>(null) }
+
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(saveRunState) {
+        if (saveRunState is Resource.Success) {
+            viewModel.resetSaveRunState()
+            onNavigateBack()
+        }
+    }
 
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(LatLng(30.04442, 31.23571), 10f)
@@ -79,6 +101,7 @@ fun TrackingScreen(
         LocationServices.getFusedLocationProviderClient(context)
     }
     LaunchedEffect(Unit) {
+        viewModel.resetSaveRunState()
         if (currentLocation == null) {
             val tokenSource = CancellationTokenSource()
             fusedLocationClient.getCurrentLocation(
@@ -127,6 +150,9 @@ fun TrackingScreen(
                 modifier = Modifier.fillMaxSize(),
                 cameraPositionState = cameraPositionState
             ) {
+                MapEffect(Unit) { googleMap ->
+                    googleMapRef = googleMap
+                }
                 pathPoints.forEach { polyline ->
                     if (polyline.size > 1) {
                         Polyline(
@@ -207,7 +233,7 @@ fun TrackingScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = String.format(Locale.US, "%.1f km/h", speedInKmh),
+                                text = String.format(Locale.US, "%.2f km/h", speedInKmh),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -278,7 +304,45 @@ fun TrackingScreen(
 
                     // Stop / Finish Button
                     Button(
-                        onClick = { viewModel.stopService(context) },
+                        onClick = {
+                            coroutineScope.launch {
+                                val map = googleMapRef
+                                fun saveRun(bitmap: Bitmap?) {
+                                    viewModel.saveCompletedRun(bitmap, pathPoints, timeInMillis)
+                                    viewModel.stopService(context)
+                                }
+
+                                if (map != null && pathPoints.any { it.isNotEmpty() }) {
+                                    val boundsBuilder = LatLngBounds.Builder()
+                                    var hasPoints = false
+                                    for (polyline in pathPoints) {
+                                        for (pos in polyline) {
+                                            boundsBuilder.include(pos)
+                                            hasPoints = true
+                                        }
+                                    }
+                                    if (hasPoints) {
+                                        try {
+                                            val bounds = boundsBuilder.build()
+                                            if (bounds.northeast == bounds.southwest) {
+                                                map.moveCamera(CameraUpdateFactory.newLatLngZoom(bounds.northeast, 16f))
+                                            } else {
+                                                map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 100))
+                                            }
+                                            map.snapshot { bitmap ->
+                                                saveRun(bitmap)
+                                            }
+                                        } catch (e: Exception) {
+                                            saveRun(null)
+                                        }
+                                    } else {
+                                        saveRun(null)
+                                    }
+                                } else {
+                                    saveRun(null)
+                                }
+                            }
+                        },
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error
